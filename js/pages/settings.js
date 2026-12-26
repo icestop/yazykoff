@@ -106,8 +106,7 @@ export class SettingsPage {
         return h('div', { class: 'voice' }, field(LANG_NAMES[l], select), button('Послушать', { onclick: () => speech.speak(SAMPLE[l], l) }, 'sound'));
       }),
       h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: settings.random_voice, onchange: (e) => store.set('random_voice', e.target.checked) }), 'В диктанте и грамматике голоса меняются'),
-      h('p', { class: 'muted' }, 'Если на iPhone голоса не слышно, выключи беззвучный режим и прибавь громкость.'),
-      h('p', { class: 'muted' }, 'На iPhone голоса получше скачиваются бесплатно: Настройки → Универсальный доступ → Устный контент → Голоса.'));
+      h('p', { class: 'muted' }, 'На iPhone озвучка не работает в беззвучном режиме: выключи его в Пункте управления.'));
   }
 
   dataCard() {

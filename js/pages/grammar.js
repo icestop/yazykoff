@@ -20,11 +20,28 @@ export class GrammarPage extends Section {
     this.sentence = h('p', { class: 'sentence' });
     this.grid = h('div', { class: 'choices' });
     this.verdictEl = h('p', { class: 'verdict' });
-    this.explainBtn = button('Объяснить', { onclick: () => show(this.box, true) });
+    this.explainBtn = button('Объяснить', { onclick: () => this.toggleBox() });
     this.after = h('div', { class: 'after', role: 'status' }, this.verdictEl,
       h('div', { class: 'pair' }, this.explainBtn, button('Дальше', { class: 'primary', onclick: () => this.next() })));
-    this.box = h('div', { class: 'box' });
+    this.box = h('div', { class: 'box explain' });
+    this.hintBtn = button('Подсказка', { class: 'hint', onclick: () => this.toggleBox() });
     this.body.append(this.sentence, this.grid, this.after, this.box);
+    this.body.after(this.hintBtn);
+  }
+
+  sync() {
+    super.sync();
+    if (!this.active) show(this.hintBtn, false);
+  }
+
+  /** Подсказка до ответа и объяснение после — один и тот же текст. */
+  toggleBox(on = this.box.hidden) {
+    show(this.box, on);
+    for (const [btn, text] of [[this.hintBtn, 'Подсказка'], [this.explainBtn, 'Объяснить']]) {
+      btn.textContent = on ? 'Скрыть' : text;
+      btn.setAttribute('aria-expanded', String(on));
+    }
+    if (on) this.box.scrollIntoView({ block: 'nearest' });
   }
 
   menu() {
@@ -46,9 +63,9 @@ export class GrammarPage extends Section {
 
   begin() {
     const byId = new Map();
-    this.app.content[this.lang].grammar.forEach(([, group, sentence, correct, wrongs, rule], i) => {
+    this.app.content[this.lang].grammar.forEach(([, group, sentence, correct, wrongs, , rule, here], i) => {
       const id = `${this.lang}-g${String(i + 1).padStart(3, '0')}`;
-      if ((this.group === 'all' || this.group === group) && (this.deck === 'all' || this.isFav(id))) byId.set(id, { id, sentence, correct, wrongs, rule });
+      if ((this.group === 'all' || this.group === group) && (this.deck === 'all' || this.isFav(id))) byId.set(id, { id, sentence, correct, wrongs, rule, here });
     });
     this.items = studyOrder(this.state, this.lang, 'grammar', [...byId.keys()], this.store.today()).map((id) => byId.get(id));
     this.pos = -1;
@@ -66,6 +83,10 @@ export class GrammarPage extends Section {
     this.options = shuffle([this.cur.correct, ...shuffle(this.cur.wrongs).slice(0, MAX_OPTIONS - 1)]);
     this.chosen = null;
     this.setStar(this.isFav(this.cur.id));
+    this.box.replaceChildren(
+      h('p', {}, h('b', {}, 'Правило. '), this.cur.rule),
+      h('p', {}, h('b', {}, 'Здесь. '), this.cur.here));
+    this.toggleBox(false);
     this.render();
   }
 
@@ -80,12 +101,11 @@ export class GrammarPage extends Section {
       class: `choice${done && o === cur.correct ? ' right' : done && o === chosen ? ' wrong' : ''}`,
     })));
     show(this.after, done);
-    show(this.box, false);
+    show(this.hintBtn, !done);
     if (!done) return;
     const ok = chosen === cur.correct;
     this.verdictEl.textContent = ok ? 'Верно' : 'Неверно';
     this.verdictEl.className = `verdict ${ok ? 'ok' : 'bad'}`;
-    this.box.replaceChildren(h('p', {}, 'Правильно: ', h('b', { lang: this.lang }, cur.correct)), h('p', {}, cur.rule));
   }
 
   choose(i) {

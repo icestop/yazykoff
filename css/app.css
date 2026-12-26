@@ -98,6 +98,8 @@ textarea.answer { max-width: 640px; }
 .choice:last-child:nth-child(odd) { grid-column: 1 / -1; justify-self: center; min-width: 50%; }
 .choice.right { background: #dcfce7; border-color: #22c55e; color: #166534; font-weight: 700; }
 .choice.wrong { background: #fee2e2; border-color: #ef4444; color: #991b1b; font-weight: 700; }
+.explain { text-align: left; line-height: 1.45; }
+.hint { flex: none; align-self: center; min-width: 200px; margin: 4px 0; color: var(--blue-d); background: #eff6ff; border-color: #bfdbfe; font-weight: 600; }
 .after { width: 100%; display: flex; flex-direction: column; align-items: center; gap: 10px; }
 
 /* клавиатура открыта: убираем всё, кроме самого задания */

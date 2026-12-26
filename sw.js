@@ -1,5 +1,5 @@
 // Работа без интернета: все файлы приложения сохраняются на устройстве. Список ниже обновляет web-tools/stamp.mjs.
-const VERSION = '94020fabf787';
+const VERSION = 'a279421ac1a9';
 const FILES = [
   'css/app.css',
   'data/en.json',
