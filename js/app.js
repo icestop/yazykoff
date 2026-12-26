@@ -141,6 +141,7 @@ class App {
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) {
         if (this.lesson) this.lesson.pause(); // показанный ответ не потеряется, если приложение закроют
+        this.speech.stop();
         this.flushTime();
         this.runSync();
       } else {

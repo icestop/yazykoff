@@ -9,13 +9,18 @@ export class SettingsPage {
   constructor(app) {
     this.app = app;
     this.main = h('div', { class: 'narrow' });
+    this.version = h('span', {}); // чтобы понимать, дошло ли обновление
+    globalThis.caches?.keys().then((keys) => {
+      const own = keys.filter((k) => k.startsWith('yazykoff-')).at(-1);
+      if (own) this.version.textContent = ` · версия ${own.slice(9, 15)}`;
+    }).catch(() => {});
     this.el = h('section', { class: 'page scroll', hidden: true }, h('header', { class: 'head' }, h('h1', {}, 'Настройки')), this.main);
   }
 
   refresh() {
     if (this.main.contains(document.activeElement) && document.activeElement.matches('input, select')) return; // не сбиваем ввод
     this.main.replaceChildren(this.syncCard(), this.studyCard(), this.voiceCard(), this.dataCard(),
-      h('p', { class: 'muted center' }, `Ответов и других записей: ${this.app.store.events.size}`));
+      h('p', { class: 'muted center' }, `Ответов и других записей: ${this.app.store.events.size}`, this.version));
   }
 
   syncCard() {
@@ -101,6 +106,7 @@ export class SettingsPage {
         return h('div', { class: 'voice' }, field(LANG_NAMES[l], select), button('Послушать', { onclick: () => speech.speak(SAMPLE[l], l) }, 'sound'));
       }),
       h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: settings.random_voice, onchange: (e) => store.set('random_voice', e.target.checked) }), 'В диктанте и грамматике голоса меняются'),
+      h('p', { class: 'muted' }, 'Если на iPhone голоса не слышно, выключи беззвучный режим и прибавь громкость.'),
       h('p', { class: 'muted' }, 'На iPhone голоса получше скачиваются бесплатно: Настройки → Универсальный доступ → Устный контент → Голоса.'));
   }
 

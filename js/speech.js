@@ -6,6 +6,10 @@ const LOCALES = { en: ['en-US', 'en-GB'], fr: ['fr-FR'] };
 const SILLY = /albert|bad news|bahh|bells|boing|bubbles|cellos|good news|jester|organ|superstar|trinoids|whisper|wobble|zarvox|fred|junior|kathy|ralph|grandma|grandpa|eddy|flo|reed|rocko|sandy|shelley|espeak/i;
 const NAMES = { en: 'английского', fr: 'французского' };
 
+const GAP_MS = 250; // пауза между отменой и новой фразой
+const LOCAL_WAIT_MS = 2500; // сколько ждать первого звука
+const REMOTE_WAIT_MS = 6000; // голоса Google в Chrome грузятся из интернета
+
 const synth = globalThis.speechSynthesis;
 const locale = (v) => v.lang.replace('_', '-');
 
@@ -22,7 +26,8 @@ export class Speech {
   constructor(store) {
     this.store = store;
     this.list = [];
-    this.current = null;
+    this.job = null;
+    this.cancelledAt = -Infinity;
     if (!synth) return;
     const load = () => {
       this.list = synth.getVoices();
@@ -58,21 +63,66 @@ export class Speech {
       toast(`На устройстве нет ${NAMES[lang]} голоса. Добавь его в настройках системы.`, 7000);
       return;
     }
-    if (synth.speaking || synth.pending) synth.cancel();
-    const u = new SpeechSynthesisUtterance(text);
-    u.lang = v ? locale(v) : LOCALES[lang][0];
-    if (v) u.voice = v;
-    u.rate = slow ? 0.65 : 0.95;
-    u.onerror = (e) => {
-      if (e.error === 'not-allowed') toast('Нажми «Слушать»: браузер ждёт твоего касания.');
-      else if (!['interrupted', 'canceled'].includes(e.error)) toast('Не получилось озвучить. Проверь голос в Настройках.');
-    };
-    this.current = u; // иначе Safari может выбросить фразу из памяти до конца
-    synth.resume();
-    synth.speak(u);
+    const key = `${lang}|${slow}|${v?.voiceURI}|${text}`;
+    if (this.job?.key === key && !this.job.started) return; // та же фраза уже на подходе: повторное нажатие её не сбивает
+    this.stop();
+    this.job = { key, text, lang, slow, voice: v, started: false, tries: 0 };
+    this.#say(this.job);
   }
 
   stop() {
-    synth?.cancel();
+    clearTimeout(this.timer);
+    this.job = null;
+    if (!synth?.speaking && !synth?.pending) return; // отмена вхолостую в Safari тоже портит следующую фразу
+    synth.cancel();
+    this.cancelledAt = performance.now();
+  }
+
+  /** Safari на iPhone молча теряет фразу, сказанную сразу после отмены (ошибка WebKit 238189), поэтому выжидаем. */
+  #say(job) {
+    const rest = GAP_MS - (performance.now() - this.cancelledAt);
+    if (rest > 0) this.timer = setTimeout(() => this.#start(job), rest);
+    else this.#start(job); // без задержки: первую фразу iPhone разрешает только прямо в момент касания
+  }
+
+  #start(job) {
+    if (job !== this.job) return;
+    const v = job.voice && (synth.getVoices().find((x) => x.voiceURI === job.voice.voiceURI) ?? job.voice);
+    const u = new SpeechSynthesisUtterance(job.text);
+    u.lang = v ? locale(v) : LOCALES[job.lang][0];
+    if (v) u.voice = v;
+    u.rate = job.slow ? 0.65 : 0.95;
+    u.onstart = () => {
+      job.started = true;
+      if (job === this.job) clearTimeout(this.timer);
+    };
+    u.onend = () => {
+      if (job !== this.job) return;
+      clearTimeout(this.timer);
+      this.job = null;
+    };
+    u.onerror = (e) => {
+      if (job !== this.job || job.utterance !== u) return; // это наша же отмена
+      if (e.error === 'not-allowed') {
+        this.stop();
+        toast('Нажми «Слушать»: браузер ждёт твоего касания.');
+      } else this.#retry(job);
+    };
+    job.utterance = u; // иначе Safari может выбросить фразу из памяти до конца
+    if (synth.paused) synth.resume(); // после сворачивания iPhone оставляет озвучку на паузе
+    synth.speak(u);
+    this.timer = setTimeout(() => !job.started && this.#retry(job), v && !v.localService ? REMOTE_WAIT_MS : LOCAL_WAIT_MS);
+  }
+
+  /** Голос не заговорил: пробуем ещё раз, а вместо голоса из интернета берём голос устройства. */
+  #retry(job) {
+    this.stop();
+    if (job.tries >= 1) {
+      toast('Голос не отвечает. Закрой приложение совсем и открой снова или выбери другой голос в Настройках.', 7000);
+      return;
+    }
+    const local = job.voice && !job.voice.localService && this.voices(job.lang).find((x) => x.localService);
+    this.job = { ...job, voice: local || job.voice, started: false, tries: job.tries + 1 };
+    this.#say(this.job);
   }
 }
