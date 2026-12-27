@@ -130,6 +130,7 @@ textarea.answer { max-width: 640px; }
 .field { display: grid; gap: 4px; min-width: 0; }
 .field > span { font-size: .92rem; font-weight: 600; }
 .field small { color: var(--muted); }
+.offline button { width: 100%; }
 .voice { display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: end; }
 .check { display: flex; align-items: center; gap: 10px; min-height: 44px; }
 .check input { width: 20px; height: 20px; }

@@ -82,6 +82,9 @@ export class GrammarPage extends Section {
     this.cur = this.items[this.pos];
     this.options = shuffle([this.cur.correct, ...shuffle(this.cur.wrongs).slice(0, MAX_OPTIONS - 1)]);
     this.chosen = null;
+    this.spoken = this.cur.sentence.replace('___', this.cur.correct);
+    this.voice = this.app.speech.pick(this.lang, true);
+    if (this.state.settings.grammar_voice) this.app.speech.prepare([this.spoken], this.lang, this.voice);
     this.setStar(this.isFav(this.cur.id));
     this.box.replaceChildren(
       h('p', {}, h('b', {}, 'Правило. '), this.cur.rule),
@@ -120,9 +123,7 @@ export class GrammarPage extends Section {
     if (!ok && this.items.length > 1) this.items.splice(Math.min(this.items.length, this.pos + 1 + COME_BACK_AFTER), 0, this.cur);
     this.render();
     this.updateBadge();
-    if (this.state.settings.grammar_voice) {
-      this.app.speech.speak(this.cur.sentence.replace('___', this.cur.correct), this.lang, { voice: this.app.speech.pick(this.lang, true) });
-    }
+    if (this.state.settings.grammar_voice) this.app.speech.speak(this.spoken, this.lang, { voice: this.voice });
   }
 
   key(e) {

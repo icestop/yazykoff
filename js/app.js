@@ -8,6 +8,7 @@ import { HomePage } from './pages/home.js';
 import { LevelPage } from './pages/level.js';
 import { SettingsPage } from './pages/settings.js';
 import { Section } from './section.js';
+import { Recordings } from './recordings.js';
 import { Speech } from './speech.js';
 import { Store } from './store.js';
 import { Sync } from './sync.js';
@@ -23,12 +24,12 @@ const FLUSH_S = 120;
 const SYNC_EVERY_MS = 180_000;
 
 class App {
-  constructor(store, content) {
+  constructor(store, content, voices) {
     this.store = store;
     this.content = content;
     this.lang = store.local.lang ?? 'en';
     this.toast = toast;
-    this.speech = new Speech(store);
+    this.speech = new Speech(store, new Recordings(voices));
     this.sync = new Sync(store);
     this.seconds = 0;
     this.lastAction = Date.now();
@@ -176,11 +177,11 @@ async function boot() {
     if (!res.ok) throw new Error(`${path}: ${res.status}`);
     return res[kind]();
   };
-  const [en, fr, morph, db] = await Promise.all([load('data/en.json', 'json'), load('data/fr.json', 'json'), load('data/morph.txt', 'text'), openDb()]);
+  const [en, fr, morph, voices, db] = await Promise.all([load('data/en.json', 'json'), load('data/fr.json', 'json'), load('data/morph.txt', 'text'), load('voice/index.json', 'json').catch(() => null), openDb()]);
   loadMorph(morph);
   const store = new Store(db, { en, fr });
   await store.load();
-  new App(store, { en, fr });
+  new App(store, { en, fr }, voices);
   navigator.storage?.persist?.().catch(() => {});
   const local = location.hostname === 'localhost'; // при разработке кэш мешает, включается адресом ?sw
   if ('serviceWorker' in navigator && (local ? location.search === '?sw' : location.protocol === 'https:')) {

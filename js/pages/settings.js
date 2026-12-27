@@ -3,7 +3,7 @@ import { LANG_NAMES, LANGS } from '../store.js';
 import { button, field, h } from '../ui.js';
 import { isDay } from '../util.js';
 
-const SAMPLE = { en: 'This is how English sounds here.', fr: 'Voilà comment sonne le français ici.' };
+const SAMPLE = { en: 'The team carried out a survey among customers.', fr: 'Le matin, je bois un café.' }; // эти фразы есть в записях
 
 export class SettingsPage {
   constructor(app) {
@@ -98,15 +98,56 @@ export class SettingsPage {
     const { settings } = store.state;
     return h('div', { class: 'card form' }, h('h2', {}, 'Голоса'),
       LANGS.map((l) => {
-        const list = speech.voices(l);
-        const select = h('select', { onchange: (e) => store.setLocal(`voice_${l}`, e.target.value) },
-          list.length ? list.map((v) => h('option', { value: v.voiceURI }, `${v.name} (${v.lang})`)) : h('option', {}, 'голосов нет'));
+        const live = speech.recordings.voices(l);
+        const device = speech.voices(l);
+        const group = (label, list) => (list.length ? h('optgroup', { label }, list) : null);
+        const select = h('select', { onchange: (e) => store.setLocal(`speaker_${l}`, e.target.value) },
+          live.length || device.length ? null : h('option', {}, 'голосов нет'),
+          group('Живые голоса', live.map((v) => h('option', { value: v.id }, v.name))),
+          group('Голоса устройства', device.map((v) => h('option', { value: v.voiceURI }, `${v.name} (${v.lang})`))));
         const cur = speech.pick(l);
-        if (cur) select.value = cur.voiceURI;
+        if (cur) select.value = cur.id ?? cur.voiceURI;
         return h('div', { class: 'voice' }, field(LANG_NAMES[l], select), button('Послушать', { onclick: () => speech.speak(SAMPLE[l], l) }, 'sound'));
       }),
       h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: settings.random_voice, onchange: (e) => store.set('random_voice', e.target.checked) }), 'В диктанте и грамматике голоса меняются'),
-      h('p', { class: 'muted' }, 'На iPhone озвучка не работает в беззвучном режиме: выключи его в Пункте управления.'));
+      this.offlineVoices(),
+      h('p', { class: 'muted' }, 'Твои собственные карточки читает голос устройства. На iPhone в беззвучном режиме он молчит.'));
+  }
+
+  /** Живые голоса качаются по мере занятий, а здесь можно скачать все разом. */
+  offlineVoices() {
+    const { recordings } = this.app.speech;
+    const box = h('div', { class: 'offline' });
+    if (!recordings.files.length || !globalThis.caches) return box;
+    const mb = (n) => `${Math.max(1, Math.round(n / 1e6))} МБ`;
+    const draw = async () => {
+      if (this.loading) {
+        box.replaceChildren(this.loading);
+        return;
+      }
+      const left = (await recordings.missing()).reduce((s, [, n]) => s + n, 0);
+      box.replaceChildren(left
+        ? button(`Скачать голоса для занятий без интернета (${mb(left)})`, { onclick: load })
+        : h('p', { class: 'muted' }, 'Живые голоса сохранены на этом устройстве и работают без интернета.'));
+    };
+    const load = async () => {
+      const bar = h('progress', { max: 1, value: 0, 'aria-label': 'Скачивание голосов' });
+      const text = h('p', { class: 'muted' }, 'Скачиваю голоса…');
+      this.loading = h('div', {}, text, bar);
+      draw();
+      try {
+        await recordings.download((done, total) => {
+          bar.value = done / total;
+          text.textContent = `Скачиваю голоса: ${mb(done)} из ${mb(total)}`;
+        });
+      } catch {
+        this.app.toast('Скачать удалось не всё. Проверь интернет и нажми ещё раз: скачанное не пропадёт.', 7000);
+      }
+      this.loading = null;
+      this.refresh();
+    };
+    draw();
+    return box;
   }
 
   dataCard() {

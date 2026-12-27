@@ -81,6 +81,7 @@ export class DictationPage extends Section {
     this.pos = (this.pos + 1) % this.items.length;
     this.cur = this.items[this.pos];
     this.voice = this.app.speech.pick(this.lang, true);
+    this.app.speech.prepare([this.cur.text], this.lang, this.voice);
     this.scored = false;
     this.checked = null;
     this.input.value = '';

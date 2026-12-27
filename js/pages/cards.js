@@ -132,6 +132,7 @@ export class CardsPage extends Section {
     this.msg.textContent = '';
     this.render();
     this.input.focus({ preventScroll: true });
+    this.app.speech.prepare([this.card.front, this.card.ex], this.lang);
     if (this.state.settings.cards_autoplay && !this.reverse) this.speak('front');
   }
 

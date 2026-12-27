@@ -1,5 +1,5 @@
 // Работа без интернета: все файлы приложения сохраняются на устройстве. Список ниже обновляет web-tools/stamp.mjs.
-const VERSION = 'a279421ac1a9';
+const VERSION = 'd12cc6802f53';
 const FILES = [
   'css/app.css',
   'data/en.json',
@@ -21,6 +21,7 @@ const FILES = [
   'js/pages/level.js',
   'js/pages/settings.js',
   'js/plan.js',
+  'js/recordings.js',
   'js/section.js',
   'js/speech.js',
   'js/srs.js',
@@ -29,7 +30,8 @@ const FILES = [
   'js/textdiff.js',
   'js/ui.js',
   'js/util.js',
-  'manifest.webmanifest'
+  'manifest.webmanifest',
+  'voice/index.json'
 ];
 
 self.addEventListener('install', (e) => {
